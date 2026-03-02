@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>繪本風 Podcast 播放器</title>
+    <style>
+        :root {
+            --ink: #4e342e;
+            --paper: #fdfaf5;
+            --watercolor-blue: #a2d2ff;
+            --watercolor-rose: #ffafcc;
+            --accent: #b7b7a4;
+        }
+
+        body {
+            background-color: #eae2d6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: "PingFang TC", "Microsoft JhengHei", "標楷體", serif;
+            background-image: radial-gradient(#d1c7bc 1.5px, transparent 1.5px);
+            background-size: 35px 35px;
+        }
+
+        .player-shell {
+            width: 440px;
+            background: var(--paper);
+            padding: 40px;
+            border: 4px solid var(--ink);
+            border-radius: 65px 25px 75px 35px / 35px 75px 25px 65px;
+            box-shadow: 20px 20px 0px rgba(78, 52, 46, 0.15);
+            position: relative;
+        }
+
+        /* 巨大的等化器面板 */
+        .equalizer-panel {
+            width: 100%;
+            height: 180px;
+            background: #fff;
+            border: 2px solid var(--ink);
+            border-radius: 20px 45px 15px 35px;
+            margin-bottom: 30px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-around;
+            padding: 10px;
+            overflow: hidden;
+            box-shadow: inset 3px 3px 12px rgba(0,0,0,0.08);
+        }
+
+        .bar {
+            width: 14px;
+            background: var(--watercolor-blue);
+            border-radius: 12px 12px 2px 2px;
+            transition: height 0.1s ease-out;
+            opacity: 0.8;
+        }
+
+        .btn-group {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 25px;
+            margin-bottom: 35px;
+        }
+
+        button {
+            background: #fff;
+            border: 3px solid var(--ink);
+            color: var(--ink);
+            font-weight: 900;
+            padding: 12px 22px;
+            border-radius: 50% 45% 55% 50% / 50% 55% 45% 50%;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 4px 4px 0px var(--ink);
+            font-size: 1.1rem;
+            outline: none;
+        }
+
+        button:hover {
+            background: var(--watercolor-rose);
+            transform: translate(-2px, -2px);
+            box-shadow: 6px 6px 0px var(--ink);
+        }
+
+        button:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0px var(--ink);
+        }
+
+        .slider-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .slider-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.1rem;
+            color: var(--ink);
+            font-weight: bold;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 14px;
+            background: #eee;
+            border: 2px solid var(--ink);
+            border-radius: 15px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 28px;
+            height: 28px;
+            border: 3px solid var(--ink);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+        }
+
+        #vol-slider::-webkit-slider-thumb { background: var(--watercolor-rose); }
+        #speed-slider::-webkit-slider-thumb { background: var(--watercolor-blue); }
+
+        .hint-box {
+            margin-top: 25px;
+            text-align: center;
+            font-size: 0.85rem;
+            color: #777;
+            border-top: 2px dashed var(--ink);
+            padding-top: 15px;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+
+<div class="player-shell">
+    <div class="equalizer-panel" id="eq-container"></div>
+
+    <audio id="podcast-audio" src="audio/podcast.mp3"></audio>
+
+    <div class="btn-group">
+        <button onclick="skip(-10)">↺ 倒轉</button>
+        <button onclick="toggle()" id="play-btn" style="padding: 18px 30px;">播放</button>
+        <button onclick="skip(10)">快轉 ↻</button>
+    </div>
+
+    <div class="slider-section">
+        <div class="slider-row">
+            <div class="slider-label">
+                <span>🔊 音量</span>
+                <span id="vol-txt">60%</span>
+            </div>
+            <input type="range" id="vol-slider" min="0" max="1" step="0.01" value="0.6">
+        </div>
+
+        <div class="slider-row">
+            <div class="slider-label">
+                <span>⚡ 播放速度 (0.33x - 3x)</span>
+                <span id="speed-txt">1.00x</span>
+            </div>
+            <input type="range" id="speed-slider" min="0.33" max="3" step="0.01" value="1">
+        </div>
+    </div>
+
+    <div class="hint-box">
+        空白鍵：播放/暫停 | 左右鍵：快轉/倒轉<br>
+        上下方向鍵：調整速度
+    </div>
+</div>
+
+<script>
+    const audio = document.getElementById('podcast-audio');
+    const playBtn = document.getElementById('play-btn');
+    const volSld = document.getElementById('vol-slider');
+    const spdSld = document.getElementById('speed-slider');
+    const eqContainer = document.getElementById('eq-container');
+
+    // 1. 初始化預設值
+    audio.volume = 0.6; // 音量預設 60%
+
+    // 2. 生成等化器柱子
+    for (let i = 0; i < 18; i++) {
+        let bar = document.createElement('div');
+        bar.className = 'bar';
+        bar.style.height = '15%';
+        eqContainer.appendChild(bar);
+    }
+    const bars = document.querySelectorAll('.bar');
+
+    // 3. 等化器動畫
+    function updateVisualizer() {
+        if (!audio.paused) {
+            bars.forEach(bar => {
+                const h = Math.random() * 80 + 15; 
+                bar.style.height = h + '%';
+            });
+        } else {
+            bars.forEach(bar => bar.style.height = '15%');
+        }
+        requestAnimationFrame(updateVisualizer);
+    }
+    updateVisualizer();
+
+    // 4. 功能邏輯
+    function toggle() {
+        if (audio.paused) {
+            audio.play();
+            playBtn.innerText = "暫停";
+        } else {
+            audio.pause();
+            playBtn.innerText = "播放";
+        }
+    }
+
+    function skip(time) {
+        audio.currentTime += time;
+    }
+
+    // 5. 拖曳事件
+    volSld.oninput = () => {
+        audio.volume = volSld.value;
+        document.getElementById('vol-txt').innerText = Math.round(volSld.value * 100) + "%";
+    };
+
+    spdSld.oninput = () => {
+        let val = parseFloat(spdSld.value);
+        audio.playbackRate = val;
+        document.getElementById('speed-txt').innerText = val.toFixed(2) + "x";
+    };
+
+    // 6. 鍵盤事件
+    window.addEventListener('keydown', (e) => {
+        if(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+            e.preventDefault();
+        }
+        switch(e.code) {
+            case 'Space': toggle(); break;
+            case 'ArrowRight': skip(10); break;
+            case 'ArrowLeft': skip(-10); break;
+            case 'ArrowUp': adjustSpeed(0.1); break;
+            case 'ArrowDown': adjustSpeed(-0.1); break;
+        }
+    });
+
+    function adjustSpeed(delta) {
+        let newSpeed = Math.max(0.33, Math.min(3, audio.playbackRate + delta));
+        audio.playbackRate = newSpeed;
+        spdSld.value = newSpeed;
+        document.getElementById('speed-txt').innerText = newSpeed.toFixed(2) + "x";
+    }
+</script>
+
+</body>
+</html>
